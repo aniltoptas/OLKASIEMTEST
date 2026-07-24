@@ -35,6 +35,41 @@ gerçek offense'lere geçer ve her gün 09:00'da kendi kendine toplar. Başka hi
 
 ---
 
+## 📥 Veri kaynağı: Outlook "IBM QRadar" klasörü
+
+Bu kurulumda offense'ler QRadar REST API'den değil, SOC (Barikat) tarafından
+Outlook'a düşen **olay bildirim formu** e-postalarından okunur. `.env` içinde:
+
+```
+SOURCE=outlook
+MS_MAILBOX=secops@olka.com.tr
+OUTLOOK_FOLDER=IBM QRadar
+```
+
+Araç, klasördeki maillerden şu alanları ayrıştırır: Olay Kayıt No, SIEM Alarm No,
+Olay Adı (DT#### use-case), Olay Tipi, Kaynak/Hedef IP, Kaynak Kullanıcı, Analist,
+serbest açıklama ve olayın **açık/kapalı (RESOLVED)** durumu. Aynı olayın açılış +
+kapanış maili birleştirilir (en güncel durum korunur). Önem derecesi, e-postadaki
+"Kritiklik Derecesi" varsa ondan; yoksa yapay zekâ analizinin değerlendirmesinden gelir.
+
+### Azure AD uygulama kaydı (sunucunun mailbox'ı okuyabilmesi için)
+Sunucu, 09:00'da kimse oturum açmadan mailbox'ı okuyacağı için **uygulama izni**
+(client credentials) gerekir:
+
+1. **Azure Portal → Microsoft Entra ID → App registrations → New registration** (isim: `qradar-daily-brief`).
+2. **Certificates & secrets → New client secret** → değeri `MS_CLIENT_SECRET`'e yaz.
+3. **API permissions → Microsoft Graph → Application permissions → `Mail.Read`** ekle → **Grant admin consent**.
+4. Overview'daki **Application (client) ID** → `MS_CLIENT_ID`, **Directory (tenant) ID** → `MS_TENANT_ID`.
+5. (Önerilen, en dar yetki) Yalnızca ilgili mailbox'a erişim: Exchange Online'da
+   **Application Access Policy** ile uygulamayı sadece `secops@olka.com.tr` kutusuna kısıtla.
+
+Bunlar tamamlanınca `python3 qradar_brief.py --once` dünün maillerini çeker.
+İzinleri IT/Exchange yöneticiniz vermelidir; bu adımlar yetki gerektirir.
+
+> Alternatif (uygulama kaydı yapılamıyorsa): `SOURCE=api` ile klasik QRadar REST API yolu da hazırdır.
+
+---
+
 ## 🐙 GitHub'da yayınlama
 
 ### 🔒 Önce güvenlik (önemli)

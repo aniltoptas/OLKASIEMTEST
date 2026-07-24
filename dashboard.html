@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>siem.olka.com.tr · Offense Daily Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="static/chart.min.js"></script>
+<style>
+  :root{
+    --bg:#0B0F1A; --panel:#111827; --panel2:#0E1522; --border:#1E2A40;
+    --ink:#E6EDF7; --muted:#8A97AD; --faint:#5B6B85;
+    --crit:#FF5C4D; --high:#F5A623; --med:#4AC6FF; --low:#5B6B85; --ok:#3DD68C;
+    --grid:#18233a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+  a{color:inherit}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px 20px 60px}
+
+  /* ---- header ---- */
+  header{display:flex;align-items:flex-end;justify-content:space-between;
+    flex-wrap:wrap;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--border)}
+  .brand{display:flex;flex-direction:column;gap:6px}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--med)}
+  h1{margin:0;font-size:26px;font-weight:600;letter-spacing:-.01em}
+  .meta{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  .meta .k{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted)}
+  .meta .v{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--ink)}
+  .live{display:inline-flex;align-items:center;gap:7px;font-size:12px;
+    font-family:'IBM Plex Mono',monospace;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);
+    box-shadow:0 0 0 0 rgba(61,214,140,.6);animation:pulse 2.2s infinite}
+  .dot.sample{background:var(--high);animation:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,214,140,.5)}70%{box-shadow:0 0 0 7px rgba(61,214,140,0)}100%{box-shadow:0 0 0 0 rgba(61,214,140,0)}}
+  select{background:var(--panel2);color:var(--ink);border:1px solid var(--border);
+    border-radius:6px;padding:6px 10px;font-family:'IBM Plex Mono',monospace;font-size:12px}
+
+  /* ---- kpi ---- */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0}
+  .kpi{background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);
+    border:1px solid var(--border);border-radius:10px;padding:16px 16px 14px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--faint)}
+  .kpi.crit::before{background:var(--crit)} .kpi.high::before{background:var(--high)}
+  .kpi.med::before{background:var(--med)} .kpi.ok::before{background:var(--ok)}
+  .kpi .label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .kpi .num{font-family:'IBM Plex Mono',monospace;font-size:34px;font-weight:600;line-height:1.1;margin-top:6px}
+  .kpi .sub{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--faint);margin-top:2px}
+
+  /* ---- charts ---- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+  .card h3{margin:0 0 14px;font-size:13px;font-weight:600;letter-spacing:.02em;
+    display:flex;align-items:center;gap:8px;color:var(--ink)}
+  .card h3 .tick{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--med);
+    border:1px solid var(--border);border-radius:4px;padding:1px 6px}
+  .chartbox{position:relative;height:230px}
+
+  /* ---- table ---- */
+  .tablecard{margin-top:14px}
+  table{width:100%;border-collapse:collapse}
+  th{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);font-weight:500}
+  td{padding:11px 10px;border-bottom:1px solid var(--grid);font-size:13px;vertical-align:top}
+  tr.row{cursor:pointer;transition:background .12s}
+  tr.row:hover{background:#0f1727}
+  .sev-cell{border-left:3px solid var(--faint)}
+  .sev-cell.crit{border-left-color:var(--crit)} .sev-cell.high{border-left-color:var(--high)}
+  .sev-cell.med{border-left-color:var(--med)} .sev-cell.low{border-left-color:var(--low)}
+  .id{font-family:'IBM Plex Mono',monospace;color:var(--med);font-size:12px}
+  .mag{font-family:'IBM Plex Mono',monospace;font-weight:600}
+  .pill{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:11px;
+    padding:2px 8px;border-radius:20px;border:1px solid var(--border)}
+  .pill.crit{color:var(--crit);border-color:#3a1e1c;background:#1a0f0e}
+  .pill.high{color:var(--high);border-color:#3a2f14;background:#191308}
+  .pill.med{color:var(--med);border-color:#123043;background:#08151d}
+  .pill.low{color:var(--muted)}
+  .pill.open{color:var(--high)} .pill.closed{color:var(--ok)}
+  .caret{color:var(--faint);transition:transform .15s;display:inline-block}
+  tr.open-row .caret{transform:rotate(90deg);color:var(--med)}
+  .detail td{background:#0c1320;padding:0}
+  .detail-inner{padding:16px 18px 20px;display:grid;grid-template-columns:1.4fr 1fr;gap:22px}
+  .detail h4{margin:0 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--med)}
+  .detail p{margin:0 0 14px;font-size:13px;line-height:1.5;color:var(--ink)}
+  .detail ul{margin:0 0 14px;padding-left:0;list-style:none}
+  .detail li{font-size:13px;line-height:1.5;padding:5px 0 5px 20px;position:relative;color:var(--ink)}
+  .detail li::before{content:"▸";position:absolute;left:2px;color:var(--med)}
+  .fp{font-family:'IBM Plex Mono',monospace;font-size:12px}
+  .ips{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted)}
+  .empty{padding:60px 20px;text-align:center;color:var(--muted)}
+  footer{margin-top:26px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--faint);text-align:center}
+
+  @media (max-width:900px){
+    .kpis{grid-template-columns:repeat(2,1fr)} .grid{grid-template-columns:1fr}
+    .detail-inner{grid-template-columns:1fr} .hide-sm{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span class="eyebrow">siem.olka.com.tr</span>
+      <h1>Offense Daily Brief</h1>
+      <span class="eyebrow" style="letter-spacing:.14em;color:var(--faint);text-transform:none">IBM QRadar · SOC · OLKA</span>
+    </div>
+    <div class="meta">
+      <div><div class="k">Analiz günü</div><div class="v" id="reportDate">—</div></div>
+      <div><div class="k">Üretim</div><div class="v" id="genAt">—</div></div>
+      <select id="dateSel" title="Tarih seç"></select>
+      <span class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">bağlanıyor…</span></span>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid">
+    <div class="card"><h3>Önem dağılımı <span class="tick">severity</span></h3><div class="chartbox"><canvas id="magChart"></canvas></div></div>
+    <div class="card"><h3>Olay tipine göre <span class="tick">tip</span></h3><div class="chartbox"><canvas id="typeChart"></canvas></div></div>
+    <div class="card"><h3>Saatlik yoğunluk <span class="tick">00–23</span></h3><div class="chartbox"><canvas id="hourChart"></canvas></div></div>
+    <div class="card"><h3>En çok görülen kaynak IP <span class="tick">top 8</span></h3><div class="chartbox"><canvas id="ipChart"></canvas></div></div>
+  </div>
+
+  <div class="card tablecard">
+    <h3>Offense'ler <span class="tick">satıra tıkla → analiz &amp; öneri</span></h3>
+    <table>
+      <thead><tr>
+        <th style="width:22px"></th><th>ID</th><th>Olay Adı</th>
+        <th class="hide-sm">Tip</th><th>Kullanıcı</th><th class="hide-sm">Kaynak IP</th>
+        <th>Durum</th><th>Seviye</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <footer>QRadar Daily Brief · her gün 09:00'da bir önceki günün offense'leri için otomatik üretilir</footer>
+</div>
+
+<script>
+/* ---------- örnek veri (canlı API yoksa) ---------- */
+const RULES=[["Multiple Failed Logins → Success","Authentication"],["Data Exfiltration - Large Outbound","Exfiltration"],
+["Outbound Connection to Known C2","Command & Control"],["Brute Force Attempt","Authentication"],
+["Malware Beaconing Behaviour","Malware"],["Privilege Escalation on DC","Privilege"],
+["Impossible Travel - Anomalous Login","Authentication"],["Internal Port Scan Detected","Recon"]];
+function sevLabel(m){return m>=8?"critical":m>=6?"high":m>=4?"medium":"low";}
+function sampleData(){
+  const off=[]; const d=new Date(Date.now()-864e5);
+  for(let i=1;i<=13;i++){
+    const [desc,type]=RULES[Math.floor(Math.random()*RULES.length)];
+    const mag=[2,3,4,5,6,7,8,9,10][Math.floor(Math.random()*9)];
+    const ev=Math.floor(Math.random()*4200)+3;
+    const dt=new Date(d); dt.setHours(Math.floor(Math.random()*24),Math.floor(Math.random()*60));
+    const sl=sevLabel(mag);
+    off.push({id:4400+i,description:desc,offense_type_name:type,magnitude:mag,
+      event_count:ev,status:Math.random()<.75?"OPEN":"CLOSED",start_time:dt.getTime(),
+      source_ips:Array.from({length:Math.ceil(Math.random()*3)},()=>`10.20.${1+Math.floor(Math.random()*30)}.${2+Math.floor(Math.random()*253)}`),
+      analysis:{summary:`'${desc}' kuralı tetiklendi; magnitude ${mag}, ${ev} event gözlendi.`,
+        root_cause:mag>=6?"Kaynak host büyük olasılıkla ele geçirilmiş; otomatik/scriptli aktivite paterni.":"Muhtemel yanlış yapılandırma ya da meşru toplu işlem.",
+        severity_label:sl,false_positive_likelihood:mag>=6?"low":mag>=4?"medium":"high",
+        remediation:["Kaynak IP'yi ağ segmentinden geçici izole et.","Tetikleyen kuralın son 24 saatteki tüm event'lerini incele.","EDR üzerinde host için canlı süreç/ağ bağlantısı taraması başlat.","Varlık sahibiyle teyit et; gerekirse kimlik bilgisi sıfırlaması uygula."],
+        investigation_queries:["Aynı kaynak IP'nin son 7 gündeki diğer offense'leri","Hedef port bazında outbound trafik hacmi"]}});
+  }
+  return {report_date:d.toISOString().slice(0,10),generated_at:new Date().toISOString().slice(0,19).replace("T"," "),
+    offenses:off,metrics:buildMetrics(off)};
+}
+function buildMetrics(off){
+  const mags=off.map(o=>o.magnitude||0);
+  const magHist={};for(let i=1;i<=10;i++)magHist[i]=0;mags.forEach(m=>magHist[Math.max(1,Math.min(10,Math.round(m)))]++);
+  const byType={};off.forEach(o=>{const t=o.offense_type_name||"Diğer";byType[t]=(byType[t]||0)+1;});
+  const hourly={};for(let h=0;h<24;h++)hourly[h]=0;off.forEach(o=>{if(o.start_time)hourly[new Date(o.start_time).getHours()]++;});
+  const ipc={};off.forEach(o=>(o.source_ips||[]).forEach(ip=>ipc[ip]=(ipc[ip]||0)+1));
+  const top=Object.fromEntries(Object.entries(ipc).sort((a,b)=>b[1]-a[1]).slice(0,8));
+  const open=off.filter(o=>(o.status||"OPEN")==="OPEN").length;
+  return{total:off.length,high_severity:mags.filter(m=>m>=6).length,total_events:off.reduce((s,o)=>s+(o.event_count||0),0),
+    open,closed:off.length-open,avg_magnitude:off.length?+(mags.reduce((a,b)=>a+b,0)/off.length).toFixed(1):0,
+    magnitude_hist:magHist,by_type:byType,hourly,top_source_ips:top};
+}
+
+/* ---------- render ---------- */
+const C={crit:'#FF5C4D',high:'#F5A623',med:'#4AC6FF',low:'#5B6B85',ok:'#3DD68C',ink:'#E6EDF7',muted:'#8A97AD',grid:'#18233a'};
+Chart.defaults.color=C.muted;Chart.defaults.font.family="'IBM Plex Mono', monospace";Chart.defaults.font.size=11;
+let charts={};
+function magColor(m){return m>=8?C.crit:m>=6?C.high:m>=4?C.med:C.low;}
+
+function renderKpis(m){
+  const types=Object.entries(m.by_type||{}).sort((a,b)=>b[1]-a[1]);
+  const topType=types.length?types[0][0]:"—";
+  const cards=[
+    {label:"Toplam olay",num:m.total,sub:"bir önceki gün",cls:""},
+    {label:"Açık",num:m.open,sub:"bekleyen",cls:"high"},
+    {label:"Kapalı",num:m.closed,sub:"RESOLVED",cls:"ok"},
+    {label:"Yüksek önem",num:m.high_severity,sub:"critical + high",cls:"crit"},
+    {label:"En sık tip",num:`<span style="font-size:17px">${topType}</span>`,sub:`${types.length?types[0][1]:0} olay`,cls:"med"},
+  ];
+  document.getElementById('kpis').innerHTML=cards.map(c=>`
+    <div class="kpi ${c.cls}"><div class="label">${c.label}</div>
+    <div class="num">${c.num}</div><div class="sub">${c.sub}</div></div>`).join('');
+}
+
+function baseOpts(extra={}){return Object.assign({responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},border:{color:C.grid}},
+  y:{grid:{color:C.grid},border:{color:C.grid},ticks:{precision:0}}}},extra);}
+
+function drawCharts(m){
+  Object.values(charts).forEach(c=>c.destroy());
+  // magnitude
+  const mk=Object.keys(m.magnitude_hist);
+  charts.mag=new Chart(magChart,{type:'bar',data:{labels:mk,
+    datasets:[{data:mk.map(k=>m.magnitude_hist[k]),backgroundColor:mk.map(k=>magColor(+k)),borderRadius:3}]},
+    options:baseOpts()});
+  // type (doughnut)
+  const tk=Object.keys(m.by_type),tc=[C.crit,C.high,C.med,C.ok,'#9B8CFF','#FF9F6B','#6BE3D8'];
+  charts.type=new Chart(typeChart,{type:'doughnut',data:{labels:tk,
+    datasets:[{data:tk.map(k=>m.by_type[k]),backgroundColor:tk.map((_,i)=>tc[i%tc.length]),borderColor:'#0E1522',borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
+      plugins:{legend:{position:'right',labels:{boxWidth:10,padding:10,font:{size:11}}}}}});
+  // hourly area
+  const hk=[...Array(24).keys()];
+  charts.hour=new Chart(hourChart,{type:'line',data:{labels:hk.map(h=>String(h).padStart(2,'0')),
+    datasets:[{data:hk.map(h=>m.hourly[h]||0),borderColor:C.med,backgroundColor:'rgba(74,198,255,.12)',
+      fill:true,tension:.35,pointRadius:0,borderWidth:2}]},options:baseOpts()});
+  // top ips (horizontal)
+  const ik=Object.keys(m.top_source_ips);
+  charts.ip=new Chart(ipChart,{type:'bar',data:{labels:ik,
+    datasets:[{data:ik.map(k=>m.top_source_ips[k]),backgroundColor:C.high,borderRadius:3}]},
+    options:baseOpts({indexAxis:'y'})});
+}
+
+function renderTable(offenses){
+  const tb=document.getElementById('tbody');
+  if(!offenses.length){tb.innerHTML=`<tr><td colspan="8" class="empty">Bu gün için olay yok.</td></tr>`;return;}
+  offenses.sort((a,b)=>(b.magnitude||0)-(a.magnitude||0));
+  tb.innerHTML=offenses.map((o,i)=>{
+    const a=o.analysis||{};const sl=a.severity_label||sevLabel(o.magnitude||0);
+    const st=(o.status||"OPEN").toUpperCase();
+    return `
+    <tr class="row" data-i="${i}">
+      <td class="sev-cell ${sl}"><span class="caret">▸</span></td>
+      <td class="id">#${o.id}</td>
+      <td>${o.description||"—"}</td>
+      <td class="hide-sm ips">${o.offense_type_name||"—"}</td>
+      <td class="mono">${o.username||"—"}</td>
+      <td class="hide-sm ips">${(o.source_ips||[]).join(", ")||"—"}</td>
+      <td><span class="pill ${st==="OPEN"?"open":"closed"}">${st}</span></td>
+      <td><span class="pill ${sl}">${sl}</span></td>
+    </tr>
+    <tr class="detail" data-d="${i}" style="display:none"><td colspan="8"><div class="detail-inner">
+      <div>
+        ${o.soc_description?`<h4>SOC açıklaması</h4><p>${o.soc_description}</p>`:""}
+        <h4>Özet</h4><p>${a.summary||"—"}</p>
+        <h4>Kök neden</h4><p>${a.root_cause||"—"}</p>
+        <h4>Çözüm önerileri</h4><ul>${(a.remediation||[]).map(r=>`<li>${r}</li>`).join("")||"<li>—</li>"}</ul>
+      </div>
+      <div>
+        <h4>Yanlış pozitif olasılığı</h4><p class="fp" style="color:${a.false_positive_likelihood==='high'?C.ok:a.false_positive_likelihood==='low'?C.crit:C.high}">${(a.false_positive_likelihood||'—').toUpperCase()}</p>
+        <h4>Kayıt / Alarm No</h4><p class="ips">Kayıt ${o.incident_id||"—"} · SIEM #${o.id}</p>
+        <h4>Kaynak IP / Kullanıcı</h4><p class="ips">${(o.source_ips||[]).join(", ")||"—"} · ${o.username||"—"}</p>
+        ${o.analyst?`<h4>SOC Analisti</h4><p class="ips">${o.analyst}</p>`:""}
+        <h4>İnceleme sorguları</h4><ul>${(a.investigation_queries||[]).map(q=>`<li>${q}</li>`).join("")||"<li>—</li>"}</ul>
+      </div>
+    </div></td></tr>`;}).join("");
+  tb.querySelectorAll('tr.row').forEach(r=>r.addEventListener('click',()=>{
+    const i=r.dataset.i;const d=tb.querySelector(`tr.detail[data-d="${i}"]`);
+    const shown=d.style.display!=="none";d.style.display=shown?"none":"table-row";
+    r.classList.toggle('open-row',!shown);
+  }));
+}
+
+function render(data,isLive){
+  document.getElementById('reportDate').textContent=data.report_date||"—";
+  document.getElementById('genAt').textContent=data.generated_at||"—";
+  const dot=document.getElementById('liveDot'),txt=document.getElementById('liveTxt');
+  if(isLive){dot.classList.remove('sample');txt.textContent="canlı veri";}
+  else{dot.classList.add('sample');txt.textContent="örnek veri (demo)";}
+  renderKpis(data.metrics);drawCharts(data.metrics);renderTable(data.offenses||[]);
+}
+
+async function loadDates(){
+  try{const r=await fetch('/api/dates');if(!r.ok)return;const ds=await r.json();
+    const sel=document.getElementById('dateSel');
+    sel.innerHTML=ds.map(d=>`<option>${d}</option>`).join("");
+    sel.onchange=()=>loadSummary(sel.value);
+  }catch(e){}
+}
+async function loadSummary(date){
+  try{
+    const r=await fetch('/api/summary'+(date?'/'+date:''));
+    if(!r.ok)throw new Error();
+    render(await r.json(),true);
+  }catch(e){ render(sampleData(),false); }
+}
+
+/* açılış: canlı API'yi dene, olmazsa örnek veri */
+loadDates();
+loadSummary();
+</script>
+</body>
+</html>
