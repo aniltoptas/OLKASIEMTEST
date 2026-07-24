@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bagimliliklari yukle
+        run: pip install -r requirements.txt
+
+      - name: Soz dizimi kontrolu (derleme)
+        run: python -m py_compile qradar_brief.py qradar_client.py analyzer.py collector.py app.py
+
+      - name: Demo calismasi dumanla test
+        run: |
+          python qradar_brief.py --demo
+          test -f reports.db && echo "OK: rapor uretildi"

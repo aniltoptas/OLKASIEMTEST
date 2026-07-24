@@ -1,0 +1,25 @@
+# --- gizli / ortam ---
+.env
+*.env
+!.env.example
+
+# --- veritabani / calisma ciktilari ---
+*.db
+reports.db
+*.log
+server.log
+
+# --- python ---
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# --- editor / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
